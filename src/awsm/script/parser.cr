@@ -4,14 +4,20 @@ require "awsm-wat"
 require "awsm-wasm"
 require "./ast"
 
+# WAST (WebAssembly Script Test) parser namespace.
+#
+# ```
+# script = Awsm::Script::Parser.parse("(module)")
+# script.commands.size # => 1
+# ```
 module Awsm::Script
   # Parser for WAST (WebAssembly Script Test) format.
   #
   # WAST extends WAT with script-level commands for testing:
   # - Module definitions (regular, binary, or quoted)
-  # - Assertions (assert_return, assert_trap, etc.)
+  # - Assertions (`assert_return`, `assert_trap`, `assert_invalid`, etc.)
   # - Module registration
-  # - Direct invocations
+  # - Direct invocations and global reads
   #
   # ## Example
   #
@@ -25,7 +31,7 @@ module Awsm::Script
   #   (assert_return (invoke "add" (i32.const 1) (i32.const 2)) (i32.const 3))
   #   WAST
   #
-  # script = Script::Parser.parse(source)
+  # script = Awsm::Script::Parser.parse(source)
   # script.commands.size # => 2
   # ```
   class Parser
@@ -35,26 +41,55 @@ module Awsm::Script
     @current_module : AST::Module?
     @current_table_names : Hash(String, UInt32)?
 
+    # Creates a new `Parser` reading tokens from `lexer`.
+    #
+    # - `lexer`: A `Text::Lexer` initialized with the WAST source text.
+    # - `filename`: Optional source filename attached to parsed `SourceLocation`s and the resulting `Script`.
     def initialize(@lexer : Text::Lexer, @filename : String? = nil)
       @current_token = @lexer.next_token
       @current_module = nil
       @current_table_names = nil
     end
 
-    # Parse a WAST script from a string
+    # Parses a WAST script from a `String`.
+    #
+    # - `source`: The WAST source text to parse.
+    # - `filename`: Optional source filename used in `SourceLocation` diagnostics.
+    # - Returns: The parsed `Script` containing all top-level commands.
+    #
+    # ```
+    # script = Awsm::Script::Parser.parse("(module) (register \"m\")")
+    # script.commands.size # => 2
+    # ```
     def self.parse(source : String, filename : String? = nil) : Script
       lexer = Text::Lexer.new(source)
       parser = new(lexer, filename)
       parser.parse
     end
 
-    # Parse a WAST script from a file
+    # Reads and parses a WAST script from the file at `path`.
+    #
+    # - `path`: Filesystem path to a `.wast` file.
+    # - Returns: The parsed `Script` with `source_filename` set to `path`.
+    #
+    # ```
+    # script = Awsm::Script::Parser.parse_file("spec/fixtures/add.wast")
+    # script.source_filename # => "spec/fixtures/add.wast"
+    # ```
     def self.parse_file(path : String) : Script
       source = File.read(path)
       parse(source, path)
     end
 
-    # Parse entire script into a Script object
+    # Parses all remaining commands from the lexer into a `Script`.
+    #
+    # - Returns: A `Script` containing every parsed `Command` until EOF.
+    #
+    # ```
+    # lexer = Awsm::Text::Lexer.new("(module)")
+    # script = Awsm::Script::Parser.new(lexer).parse
+    # script.commands.size # => 1
+    # ```
     def parse : Script
       commands = [] of Command
       until current_is_eof?
@@ -63,7 +98,19 @@ module Awsm::Script
       Script.new(@filename, commands)
     end
 
-    # Iterator-based parsing for streaming execution
+    # Parses and yields each top-level `Command` one at a time until EOF,
+    # allowing streaming execution of large WAST scripts.
+    #
+    # - `block`: Receives each parsed `Command` as it is read.
+    # - Returns: `nil`.
+    #
+    # ```
+    # lexer = Awsm::Text::Lexer.new("(module) (register \"m\")")
+    # parser = Awsm::Script::Parser.new(lexer)
+    # parser.each_command do |cmd|
+    #   puts cmd.location
+    # end
+    # ```
     def each_command(&block : Command -> Nil)
       until current_is_eof?
         yield parse_command
@@ -3481,10 +3528,22 @@ module Awsm::Script
     end
   end
 
-  # Exception raised when parsing fails
+  # Exception raised when `Parser` encounters invalid or unexpected WAST syntax.
+  #
+  # ```
+  # begin
+  #   Awsm::Script::Parser.parse("(unknown_cmd)")
+  # rescue ex : Awsm::Script::ParseError
+  #   puts "#{ex.location}: #{ex.message}"
+  # end
+  # ```
   class ParseError < Exception
     getter location : SourceLocation
 
+    # Creates a new `ParseError` with an error `message` and source `location`.
+    #
+    # - `message`: Human-readable description of the syntax error.
+    # - `location`: The `SourceLocation` where the error occurred.
     def initialize(message : String, @location : SourceLocation)
       super("#{message} at #{location}")
     end
