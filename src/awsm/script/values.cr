@@ -9,15 +9,15 @@ module Awsm::Script
 
     # :nodoc:
     def self.bits(value : Runtime::Value) : UInt32 | UInt64 | Runtime::V128 | Nil
-      if value.i32?
+      if value.kind.i32?
         value.as_i32.unsafe_as(UInt32)
-      elsif value.i64?
+      elsif value.kind.i64?
         value.as_i64.unsafe_as(UInt64)
-      elsif value.f32?
+      elsif value.kind.f32?
         value.as_f32.unsafe_as(UInt32)
-      elsif value.f64?
+      elsif value.kind.f64?
         value.as_f64.unsafe_as(UInt64)
-      elsif value.v128?
+      elsif value.kind.v128?
         value.as_v128
       end
     end
@@ -55,10 +55,10 @@ module Awsm::Script
 
     private def lane_bits(value : Runtime::Value, index : Int32) : UInt64?
       if type.f32?
-        value.as_f32.unsafe_as(UInt32).to_u64 if value.f32?
+        value.as_f32.unsafe_as(UInt32).to_u64 if value.kind.f32?
       elsif type.f64?
-        value.as_f64.unsafe_as(UInt64) if value.f64?
-      elsif value.v128?
+        value.as_f64.unsafe_as(UInt64) if value.kind.f64?
+      elsif value.kind.v128?
         lane_size == 32 ? value.as_v128.u32(index).to_u64 : value.as_v128.u64(index)
       end
     end
