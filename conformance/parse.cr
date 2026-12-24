@@ -41,8 +41,8 @@ end
 
 def same?(value : Numeric, json : JSON::Any) : Bool
   case bits = Numeric.bits(value.value)
-  when UInt32 then json["type"].as_s == (value.value.i32? ? "i32" : "f32") && lanes(json) == [bits.to_u64]
-  when UInt64 then json["type"].as_s == (value.value.i64? ? "i64" : "f64") && lanes(json) == [bits]
+  when UInt32 then json["type"].as_s == (value.value.kind.i32? ? "i32" : "f32") && lanes(json) == [bits.to_u64]
+  when UInt64 then json["type"].as_s == (value.value.kind.i64? ? "i64" : "f64") && lanes(json) == [bits]
   when Awsm::Runtime::V128
     return false unless json["type"].as_s == "v128"
     size = json["lane_type"].as_s[1..].to_i
