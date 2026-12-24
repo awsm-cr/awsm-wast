@@ -1,5 +1,8 @@
 # awsm-wast
 
+> [!WARNING]
+> **Experimental.** It does **not** yet pass the full WebAssembly 3.0 testsuite. Progress is tracked by the [conformance suite](https://github.com/awsm-cr/awsm/tree/main/conformance).
+
 [![CI](https://github.com/awsm-cr/awsm-wast/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-wast/actions/workflows/ci.yml)
 
 WebAssembly spec test script (`.wast`) AST and parser in pure Crystal. Parses official WebAssembly specification test scripts — including folded s-expressions, inline/binary/quoted modules, and assertion commands — without requiring external tools like `wast2json`.
