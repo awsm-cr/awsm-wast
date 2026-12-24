@@ -5,20 +5,17 @@
 
 [![CI](https://github.com/awsm-cr/awsm-wast/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-wast/actions/workflows/ci.yml)
 
-WebAssembly spec test script (`.wast`) AST and parser in pure Crystal. Parses official WebAssembly specification test scripts — including folded s-expressions, inline/binary/quoted modules, and assertion commands — without requiring external tools like `wast2json`.
+WebAssembly spec test script (`.wast`) AST and parser in pure Crystal. Parses official WebAssembly specification test scripts — including inline, binary and quoted modules and assertion commands — without requiring external tools like `wast2json`.
 
 ## Features & Capabilities
 
-- **Full WAST Script Commands (`Awsm::Script::AST`)**:
-  - `ModuleCommand` (inline WAT modules, `(module binary "...")`, and `(module quote "...")`)
-  - `RegisterCommand` (`(register "name" $mod)`)
-  - `InvokeAction` & `GetAction`
-  - `AssertReturnCommand` (including `nan:canonical`, `nan:arithmetic`, `v128`, and reference expected values)
-  - `AssertTrapCommand`, `AssertExhaustionCommand`, `AssertInvalidCommand`, `AssertMalformedCommand`, `AssertUnlinkableCommand`, `AssertUninstantiableCommand`
-- **Folded S-Expression Unfolding**:
-  - Automatically unfolds arbitrarily nested s-expression instructions (e.g., `(i32.add (local.get $x) (i32.const 1))`, `(if (result i32) ... (then ...) (else ...))`) into flat `AST::Instruction` sequences
-- **Exact Spec Float & SIMD Constants**:
-  - Handles hex floats, `nan:canonical`, `nan:arithmetic`, and `v128.const` lane literals (`i8x16`, `i16x8`, `i32x4`, `i64x2`, `f32x4`, `f64x2`)
+- **Script commands (`Awsm::Script`)**:
+  - `ModuleCommand` (text, `(module binary "...")`, `(module quote "...")` and `(module definition ...)`), `InstanceCommand` and `RegisterCommand`
+  - `ActionCommand` with an `Invoke` or `Get`
+  - `AssertReturnCommand`, `AssertFailureCommand` (`assert_trap`, `assert_exhaustion`, `assert_exception`) and `AssertModuleCommand` (`assert_malformed`, `assert_invalid`, `assert_unlinkable` and so on)
+- **Expected results**:
+  - `Numeric` and `FloatPattern` (`nan:canonical` and `nan:arithmetic`, also in vector lanes) decide whether a runtime value matches; `NullReference`, `HostReference`, `ReferencePattern` and `Either` describe references and alternatives
+- **Modules** are parsed by [`awsm-wat`](https://github.com/awsm-cr/awsm-wat). Binary and quoted ones, which may be malformed, are only decoded by `ModuleCommand#decode`
 
 ## Installation
 
@@ -62,6 +59,9 @@ end
 ```bash
 crystal spec
 crystal tool format --check
+
+# Compare every script of the official testsuite with wasm-tools' reading of it
+crystal build conformance/parse.cr -o parse && python3 conformance/run.py ./parse
 ```
 
 ## License

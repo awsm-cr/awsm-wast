@@ -64,3 +64,30 @@ jobs:
 
       - name: Run tests with multi-threading
         run: crystal spec -Dmt
+
+  conformance:
+    name: Conformance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Install wasm-tools
+        run: |
+          curl -sSfL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-tools-1.264.0-x86_64-linux" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Build checker
+        run: crystal build --release conformance/parse.cr -o checker
+
+      - name: Run the official testsuite
+        run: python3 conformance/run.py ./checker
