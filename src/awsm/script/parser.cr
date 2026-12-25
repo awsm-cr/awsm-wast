@@ -16,6 +16,9 @@ module Awsm::Script
       "ref.extern" => Types::AbstractHeapType::Extern,
     }
 
+    # How deep threads can start each other. Every level takes native stack.
+    private MAX_THREAD_DEPTH = 64
+
     # Vector shapes by name: the number of lanes and their size in bits.
     private SHAPES = {
       "i8x16" => {16, 8}, "i16x8" => {8, 16}, "i32x4" => {4, 32}, "i64x2" => {2, 64},
@@ -32,6 +35,8 @@ module Awsm::Script
     def self.parse_file(path : String) : Script
       parse(File.read(path), path)
     end
+
+    @thread_depth = 0
 
     private def initialize(@tokens : Text::TokenStream, @filename : String?)
     end
@@ -80,8 +85,24 @@ module Awsm::Script
       when "assert_malformed_custom" then assert_module(location, :malformed_custom)
       when "assert_invalid_custom"   then assert_module(location, :invalid_custom)
       when "assert_unlinkable"       then assert_module(location, :unlinkable)
+      when "thread"                  then thread(location)
+      when "wait"                    then WaitCommand.new(location, name? || @tokens.unexpected)
       else                                @tokens.unexpected(keyword)
       end
+    end
+
+    private def thread(location : Text::Location) : ThreadCommand
+      @tokens.fail("threads are nested too deeply", @tokens.peek) if @thread_depth >= MAX_THREAD_DEPTH
+      name = name? || @tokens.unexpected
+      if @tokens.open?("shared")
+        @tokens.open("module")
+        shared = name? || @tokens.unexpected
+        2.times { @tokens.close }
+      end
+      @thread_depth += 1
+      commands = list { command.as(Command) }
+      @thread_depth -= 1
+      ThreadCommand.new(location, name, shared, commands)
     end
 
     private def assert_module(location : Text::Location, kind : AssertModuleCommand::Kind) : AssertModuleCommand

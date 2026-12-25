@@ -184,4 +184,37 @@ module Awsm::Script
       "assert_#{@kind.to_s.underscore}"
     end
   end
+
+  # Runs commands at the same time as the ones that follow. Names and
+  # registrations are the thread's own.
+  class ThreadCommand < Command
+    # What `WaitCommand` calls the thread, without the `$`.
+    getter name : String
+    # Name of the only instance of the script that the thread can refer to.
+    getter shared : String?
+    # What the thread does.
+    getter commands : Array(Command)
+
+    def initialize(location : Text::Location, @name : String, @shared : String?, @commands : Array(Command))
+      super(location)
+    end
+
+    def type : String
+      "thread"
+    end
+  end
+
+  # Waits until a thread is finished.
+  class WaitCommand < Command
+    # Name of the thread.
+    getter thread : String
+
+    def initialize(location : Text::Location, @thread : String)
+      super(location)
+    end
+
+    def type : String
+      "wait"
+    end
+  end
 end
