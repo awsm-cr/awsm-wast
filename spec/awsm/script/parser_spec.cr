@@ -155,6 +155,30 @@ describe Parser do
     end
   end
 
+  describe "threads" do
+    it "reads what a thread does and which module it shares" do
+      thread, wait = Parser.parse(<<-WAST).commands
+        (thread $T (shared (module $Mem))
+          (register "mem" $Mem)
+          (thread $U (invoke "f")))
+        (wait $T)
+        WAST
+      thread = thread.as(ThreadCommand)
+      {thread.type, thread.name, thread.shared}.should eq({"thread", "T", "Mem"})
+      thread.commands.map(&.type).should eq ["register", "thread"]
+      thread.commands[1].as(ThreadCommand).shared.should be_nil
+      wait = wait.as(WaitCommand)
+      {wait.type, wait.thread}.should eq({"wait", "T"})
+    end
+
+    it "bounds how deep they are nested" do
+      nested = ->(depth : Int32) { "(thread $t " * depth + ")" * depth }
+      command(nested.call(64)).should be_a(ThreadCommand)
+      expect_raises(Awsm::Text::ParserError, "nested too deeply") { Parser.parse(nested.call(65)) }
+      expect_raises(Awsm::Text::ParserError, "nested too deeply") { Parser.parse(nested.call(1_000_000)) }
+    end
+  end
+
   it "remembers the file name" do
     script = Parser.parse("(module)", "a.wast")
     script.filename.should eq("a.wast")
@@ -163,7 +187,8 @@ describe Parser do
 
   it "rejects malformed scripts with a typed error" do
     [%[(module], %[(module) x], %[(assert_return)], %[(assert_return (invoke f))], %[(assert_trap (invoke "f"))],
-     %[(invoke "f" (i32.const nan))], %[(register)], %[(invoke "f" (i32.add))], %[(assert_invalid (func) "x")]].each do |source|
+     %[(invoke "f" (i32.const nan))], %[(register)], %[(invoke "f" (i32.add))], %[(assert_invalid (func) "x")],
+     "(thread)", "(wait)", "(thread $t (shared))", "(thread $t (shared (module)))", "(thread $t"].each do |source|
       expect_raises(Awsm::Text::ParserError) { Parser.parse(source) }
     end
   end

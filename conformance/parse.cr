@@ -115,7 +115,32 @@ def problem(command : Command, json : JSON::Any, directory : String) : String?
     "names differ" unless command.name == json["instance"]?.try(&.as_s) && command.definition == json["module"]?.try(&.as_s)
   when RegisterCommand
     "names differ" unless command.namespace == json["as"].as_s && command.instance == json["name"]?.try(&.as_s)
+  when ThreadCommand
+    "names differ" unless command.name == json["name"].as_s && command.shared == json["shared_module"]?.try(&.as_s)
+  when WaitCommand
+    "names differ" unless command.thread == json["thread"].as_s
   end
+end
+
+# Compares *commands*, and those of the threads they start, with *expected*.
+# Returns how many there were.
+def compare(path : String, commands : Array(Command), expected : Array(JSON::Any), directory : String) : Int32
+  puts "#{path}\t#{commands.size} commands instead of #{expected.size}" unless commands.size == expected.size
+  total = commands.size
+  commands.each_with_index do |command, index|
+    break unless json = expected[index]?
+    # wasm-tools reports the line of what an assertion is about, which can be
+    # below that of the assertion, but not in the next command.
+    lines = command.location.line..(commands[index + 1]?.try(&.location.line) || Int32::MAX)
+    puts "#{path}:#{command.location}\tis on line #{json["line"]}" unless lines.includes?(json["line"].as_i)
+    text = problem(command, json, directory)
+    if KNOWN_DIFFERENCES.includes?("#{File.basename(path)}:#{command.location}")
+      text = text == "module differs" ? nil : "is listed as a known difference, but #{text || "is the same"}"
+    end
+    puts "#{path}:#{command.location}\t#{text}" if text
+    total += compare(path, command.commands, json["commands"].as_a, directory) if command.is_a?(ThreadCommand) && !text
+  end
+  total
 end
 
 scripts = 0
@@ -126,20 +151,7 @@ STDIN.each_line do |line|
   begin
     commands = Awsm::Script::Parser.parse_file(path).commands
     expected = JSON.parse(File.read(json_path))["commands"].as_a
-    puts "#{path}\t#{commands.size} commands instead of #{expected.size}" unless commands.size == expected.size
-    total += commands.size
-    commands.each_with_index do |command, index|
-      break unless json = expected[index]?
-      # wasm-tools reports the line of what an assertion is about, which can be
-      # below that of the assertion, but not in the next command.
-      lines = command.location.line..(commands[index + 1]?.try(&.location.line) || Int32::MAX)
-      puts "#{path}:#{command.location}\tis on line #{json["line"]}" unless lines.includes?(json["line"].as_i)
-      text = problem(command, json, File.dirname(json_path))
-      if KNOWN_DIFFERENCES.includes?("#{File.basename(path)}:#{command.location}")
-        text = text == "module differs" ? nil : "is listed as a known difference, but #{text || "is the same"}"
-      end
-      puts "#{path}:#{command.location}\t#{text}" if text
-    end
+    total += compare(path, commands, expected, File.dirname(json_path))
   rescue error
     puts "#{path}\t#{error.class}: #{error.message}"
   end
