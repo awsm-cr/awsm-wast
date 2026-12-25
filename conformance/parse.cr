@@ -1,10 +1,11 @@
-# Parses scripts for run.py. Reads one request per line, SCRIPT and JSON
+# Parses scripts for run.cr. Reads one request per line, SCRIPT and JSON
 # separated by a tab. SCRIPT must parse to the commands `wasm-tools
 # json-from-wast` found in it and wrote to JSON: same types, places, names,
 # values and modules. Quoted and binary modules must be well-formed exactly
 # if the script does not say otherwise.
 #
-# Prints a line for each problem, and "done SCRIPTS COMMANDS" at the end.
+# Prints a line for each problem. After each request, it prints `DONE`, the request, and
+# how many commands it compared, separated by tabs.
 require "../src/awsm-wast"
 require "json"
 include Awsm::Script
@@ -143,17 +144,15 @@ def compare(path : String, commands : Array(Command), expected : Array(JSON::Any
   total
 end
 
-scripts = 0
-total = 0
 STDIN.each_line do |line|
   path, json_path = line.split('\t')
-  scripts += 1
+  total = 0
   begin
     commands = Awsm::Script::Parser.parse_file(path).commands
     expected = JSON.parse(File.read(json_path))["commands"].as_a
-    total += compare(path, commands, expected, File.dirname(json_path))
+    total = compare(path, commands, expected, File.dirname(json_path))
   rescue error
     puts "#{path}\t#{error.class}: #{error.message}"
   end
+  puts "DONE\t#{line}\t#{total}"
 end
-puts "done #{scripts} #{total}"

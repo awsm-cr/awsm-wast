@@ -97,8 +97,10 @@ jobs:
       - name: Install dependencies
         run: shards install
 
-      - name: Build checker
-        run: crystal build --release conformance/parse.cr -o checker
+      - name: Build
+        run: |
+          crystal build --release conformance/parse.cr -o checker
+          crystal build conformance/run.cr -o run
 
       - name: Run the official testsuite
-        run: python3 conformance/run.py ./checker
+        run: ./run ./checker

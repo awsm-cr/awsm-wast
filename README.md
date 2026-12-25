@@ -59,7 +59,7 @@ crystal spec
 crystal tool format --check
 
 # Compare every script of the official testsuite, and those with threads, with wasm-tools' reading of it
-crystal build conformance/parse.cr -o parse && python3 conformance/run.py ./parse
+crystal build conformance/parse.cr -o parse && crystal run conformance/run.cr -- ./parse
 ```
 
 ## License
