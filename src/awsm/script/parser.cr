@@ -168,7 +168,7 @@ module Awsm::Script
     # Reads a result, of which arguments are a special case.
     private def expectation(alternative = false) : Expectation
       @tokens.unexpected unless @tokens.next.kind.left_paren?
-      keyword = @tokens.next
+      keyword = @tokens.keyword_token
       result = case keyword.text
                when "i32.const"  then Numeric.new(Runtime::Value.i32(@tokens.integer(32).to_u32.unsafe_as(Int32)))
                when "i64.const"  then Numeric.new(Runtime::Value.i64(@tokens.integer(64).unsafe_as(Int64)))
@@ -209,7 +209,7 @@ module Awsm::Script
     end
 
     private def vector : Numeric | FloatPattern
-      shape = @tokens.next
+      shape = @tokens.keyword_token
       count, size = SHAPES[shape.text]? || @tokens.unexpected(shape)
       float = shape.text.starts_with?('f')
       lanes = Array(UInt64 | NanKind).new(count) do
