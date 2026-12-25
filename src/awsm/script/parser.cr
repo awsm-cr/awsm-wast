@@ -6,14 +6,16 @@ module Awsm::Script
 
     # Results that only tell the type of a reference.
     private REFERENCE_PATTERNS = {
-      "ref.any"    => Types::AbstractHeapType::Any,
-      "ref.eq"     => Types::AbstractHeapType::Eq,
-      "ref.i31"    => Types::AbstractHeapType::I31,
-      "ref.struct" => Types::AbstractHeapType::Struct,
-      "ref.array"  => Types::AbstractHeapType::Array,
-      "ref.func"   => Types::AbstractHeapType::Func,
-      "ref.exn"    => Types::AbstractHeapType::Exn,
-      "ref.extern" => Types::AbstractHeapType::Extern,
+      "ref.any" => Types::AbstractHeapType::Any,
+      "ref.eq"  => Types::AbstractHeapType::Eq,
+      "ref.i31" => Types::AbstractHeapType::I31,
+      # From the shared-everything-threads proposal.
+      "ref.i31_shared" => Types::AbstractHeapType::I31,
+      "ref.struct"     => Types::AbstractHeapType::Struct,
+      "ref.array"      => Types::AbstractHeapType::Array,
+      "ref.func"       => Types::AbstractHeapType::Func,
+      "ref.exn"        => Types::AbstractHeapType::Exn,
+      "ref.extern"     => Types::AbstractHeapType::Extern,
     }
 
     # How deep threads can start each other. Every level takes native stack.
