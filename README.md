@@ -23,6 +23,7 @@ Add `awsm-wast` to your `shard.yml`:
 dependencies:
   awsm-wast:
     github: awsm-cr/awsm-wast
+    version: ~> 0.1.0
 ```
 
 Run `shards install`.
