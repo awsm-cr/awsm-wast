@@ -30,7 +30,7 @@ module Awsm::Script
     # Parses *source*. Raises `Text::ParserError` if it is malformed; *filename*
     # is for error messages.
     def self.parse(source : String, filename : String? = nil) : Script
-      new(Text::TokenStream.new(source, filename), filename).parse
+      new(Text::TokenStream.new(source, filename, annotations: Text::Lexer::CORE_ANNOTATIONS), source, filename).parse
     end
 
     # Parses the file at *path*.
@@ -40,7 +40,7 @@ module Awsm::Script
 
     @thread_depth = 0
 
-    private def initialize(@tokens : Text::TokenStream, @filename : String?)
+    private def initialize(@tokens : Text::TokenStream, @source : String, @filename : String?)
     end
 
     protected def parse : Script
@@ -108,7 +108,32 @@ module Awsm::Script
     end
 
     private def assert_module(location : Text::Location, kind : AssertModuleCommand::Kind) : AssertModuleCommand
-      AssertModuleCommand.new(location, kind, module_or_instance, @tokens.string)
+      # Annotations are checked by the parser, which cannot read such a module.
+      target = kind.invalid_custom? && !quoted? ? unread_module : module_or_instance
+      AssertModuleCommand.new(location, kind, target, @tokens.string)
+    end
+
+    # Whether a module in the binary format or in quotes follows.
+    private def quoted? : Bool
+      {1, 2, 3}.any? { |ahead| @tokens.peek(ahead).atom?("binary") || @tokens.peek(ahead).atom?("quote") }
+    end
+
+    # Skips a module in the text format, and returns it as if it were in quotes.
+    private def unread_module : ModuleCommand
+      start = @tokens.peek
+      location = @tokens.location
+      @tokens.unexpected unless @tokens.opening?("module")
+      depth = 0
+      loop do
+        case (token = @tokens.next).kind
+        when .left_paren?, .annotation? then depth += 1
+        when .right_paren?              then depth -= 1
+        when .end_of_file?              then @tokens.unexpected(token)
+        end
+        next unless depth == 0
+        text = @source.byte_slice(start.offset, token.offset + 1 - start.offset)
+        return ModuleCommand.new(location, nil, QuotedModule.new(text))
+      end
     end
 
     # Reads the name of a module or instance, if there is one.
